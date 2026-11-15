@@ -1,6 +1,9 @@
 (function () {
     let currentRoot = null;
 
+    // ⚠️ ВСТАВЬ СЮДА ССЫЛКУ ИЗ GOOGLE APPS SCRIPT (Шаг 2 твоей инструкции)
+    const GOOGLE_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwSEqpTt1_Uh9320sMxLiLaUrnZnLZloJbT2k7tjVrzVFni072Eu308TrgrSnpFhixP/exec';
+
     const renderOptions = (container, items, currentId, type) => {
         if (!container) return;
         container.innerHTML = items.map((item) => {
@@ -93,6 +96,45 @@
         updateSummary(photo, order);
     };
 
+    // 🔹 Собираем строку товаров строго по формату для 1С:
+    // АРТИКУЛ[Размер: X, Материал: Y]:КОЛИЧЕСТВО
+    // Так как в корзине одна картина (фото) — формируем одну позицию с qty: 1
+    const buildItemsString = (photo, order) => {
+        const size  = window.TerraPricing.getSize(order.sizeId);
+        const paper = window.TerraPricing.getPaper(order.paperId);
+        const frame = window.TerraPricing.getFrame(order.frameId);
+
+        // Артикул берём из photo.sku (если его нет — формируем из id файла без расширения)
+        const sku = photo.sku || (photo.file ? photo.file.replace(/\.[^.]+$/, '') : photo.title);
+
+        // Собираем характеристики
+        const props = [];
+        props.push(`Размер: ${size.label}`);
+        props.push(`Материал: ${paper.label}`);
+        if (frame && frame.label) {
+            props.push(`Оформление: ${frame.label}`);
+        }
+
+        return `${sku}[${props.join(', ')}]:1`;
+    };
+
+    // 🔹 Отправка заказа в Google Таблицу
+    const sendOrderToGoogle = async (payload) => {
+        const response = await fetch(GOOGLE_SCRIPT_URL, {
+            method: 'POST',
+            // ВАЖНО: text/plain чтобы не было CORS preflight (Google Apps Script это поддерживает)
+            headers: {
+                'Content-Type': 'text/plain;charset=utf-8'
+            },
+            body: JSON.stringify(payload)
+        });
+
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+        }
+        return response.json().catch(() => ({}));
+    };
+
     const bind = (root) => {
         currentRoot = root;
         if (!root) return;
@@ -112,12 +154,72 @@
 
         const checkoutBtn = root.querySelector('[data-shop-checkout]');
         if (checkoutBtn) {
-            checkoutBtn.addEventListener('click', () => {
+            checkoutBtn.addEventListener('click', async () => {
                 const order = window.TerraCart.get();
                 const photo = window.TerraPricing.getPhoto(order.photoId);
                 if (!photo) return;
-                const calc = window.TerraPricing.calc(photo, order.sizeId, order.paperId, order.frameId);
-                alert(`Заказ оформлен!\n\n«${photo.title}»\n${window.TerraPricing.getSize(order.sizeId).label}, ${window.TerraPricing.getPaper(order.paperId).label}, ${window.TerraPricing.getFrame(order.frameId).label}\nИтого: ${window.TerraPricing.format(calc.total)}`);
+
+                // 1. Запрашиваем данные клиента
+                const clientName  = (prompt('Ваше имя:')  || '').trim();
+                if (!clientName) {
+                    alert('Укажите имя — без него мы не сможем оформить заказ.');
+                    return;
+                }
+
+                const clientPhone = (prompt('Ваш телефон для связи:') || '').trim();
+                if (!clientPhone) {
+                    alert('Укажите телефон — без него мы не сможем связаться по заказу.');
+                    return;
+                }
+
+                // 2. Собираем payload
+                const payload = {
+                    id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, // Уникальный ID
+                    client: clientName,
+                    phone: clientPhone,
+                    items: buildItemsString(photo, order)
+                };
+
+                // 3. Блокируем кнопку и отправляем
+                const originalText = checkoutBtn.textContent;
+                checkoutBtn.disabled = true;
+                checkoutBtn.textContent = 'Отправка...';
+
+                try {
+                    await sendOrderToGoogle(payload);
+
+                    // Успех
+                    alert(
+                        `Заказ оформлен!\n\n«${photo.title}»\n` +
+                        `${window.TerraPricing.getSize(order.sizeId).label}, ` +
+                        `${window.TerraPricing.getPaper(order.paperId).label}, ` +
+                        `${window.TerraPricing.getFrame(order.frameId).label}\n` +
+                        `Итого: ${window.TerraPricing.format(window.TerraPricing.calc(photo, order.sizeId, order.paperId, order.frameId).total)}\n\n` +
+                        `Мы свяжемся с вами по телефону ${clientPhone}.`
+                    );
+
+                    // Очищаем корзину
+                    const shop = root.querySelector('[data-shop]');
+                    if (shop) {
+                        shop.classList.add('is-leaving');
+                        shop.style.pointerEvents = 'none';
+                        setTimeout(() => {
+                            window.TerraCart.clear();
+                            refresh(true);
+                            shop.classList.remove('is-leaving');
+                            shop.style.pointerEvents = '';
+                        }, 400);
+                    }
+                } catch (error) {
+                    console.error('Ошибка отправки заказа:', error);
+                    alert(
+                        'Не удалось отправить заказ. Проверьте интернет-соединение и попробуйте ещё раз.\n\n' +
+                        'Если ошибка повторяется — свяжитесь с нами напрямую.'
+                    );
+                } finally {
+                    checkoutBtn.disabled = false;
+                    checkoutBtn.textContent = originalText;
+                }
             });
         }
 

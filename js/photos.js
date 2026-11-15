@@ -4,8 +4,9 @@
 window.TERRA_PHOTOS = [
     {
         id: '9',
-        file: 'IMG_9.JPG',         
-        original: 'IMG_9.JPG',        
+        sku: 'ART-009',
+        file: 'IMG_9.JPG',
+        original: 'IMG_9.JPG',
         title: 'Осенний берег',
         size: '60×90 см',
         price: 12900,
@@ -14,6 +15,7 @@ window.TERRA_PHOTOS = [
     },
     {
         id: '8',
+        sku: 'ART-008',
         file: 'IMG_8.JPG',
         original: 'IMG_8.JPG',
         title: 'Огненное солнце',
@@ -24,6 +26,7 @@ window.TERRA_PHOTOS = [
     },
     {
         id: '2',
+        sku: 'ART-002',
         file: 'IMG_2.JPG',
         original: 'IMG_2.JPG',
         title: 'Лесные скалы',
@@ -34,6 +37,7 @@ window.TERRA_PHOTOS = [
     },
     {
         id: '4',
+        sku: 'ART-004',
         file: 'IMG_4.JPG',
         original: 'IMG_4.JPG',
         title: 'Закат над Тургояком',
@@ -44,6 +48,7 @@ window.TERRA_PHOTOS = [
     },
     {
         id: '11',
+        sku: 'ART-011',
         file: 'IMG_11.JPG',
         original: 'IMG_11.JPG',
         title: 'Краски осени',
@@ -54,6 +59,7 @@ window.TERRA_PHOTOS = [
     },
     {
         id: '1',
+        sku: 'ART-001',
         file: 'IMG_1.JPG',
         original: 'IMG_1.JPG',
         title: 'Лунный месяц',
@@ -64,6 +70,7 @@ window.TERRA_PHOTOS = [
     },
     {
         id: '16',
+        sku: 'ART-016',
         file: 'IMG_16.JPG',
         original: 'IMG_16.JPG',
         title: 'Композиция "Осенний Райдер"',
@@ -74,6 +81,7 @@ window.TERRA_PHOTOS = [
     },
     {
         id: '5',
+        sku: 'ART-005',
         file: 'IMG_5.JPG',
         original: 'IMG_5.JPG',
         title: 'Огненный закат',
@@ -84,6 +92,7 @@ window.TERRA_PHOTOS = [
     },
     {
         id: '6',
+        sku: 'ART-006',
         file: 'IMG_6.JPG',
         original: 'IMG_6.JPG',
         title: 'Яхтенный рай',
