@@ -6,8 +6,8 @@
 
     // 🔹 Формирует строку цены для опции в зависимости от её типа
     // size  — цена считается как photo.price * multiplier (всегда > 0)
-    // paper — surcharge (0 → «включено»)
-    // frame — surcharge (0 → «включено»)
+    // paper — surcharge (0 → «бесплатно»)
+    // frame — surcharge (0 → «бесплатно»)
     const formatOptionPrice = (item, type, photo) => {
         if (type === 'size') {
             const price = Math.round(photo.price * item.multiplier);
