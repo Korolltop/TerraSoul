@@ -44,44 +44,41 @@
         }).join('');
     };
 
-    const updateSummary = (photo, order) => {
-        const shop = currentRoot.querySelector('[data-shop]');
-        if (!shop) return;
+const updateSummary = (photo, order) => {
+    const shop = currentRoot.querySelector('[data-shop]');
+    if (!shop) return;
 
-        const size = window.TerraPricing.getSize(order.sizeId);
-        const paper = window.TerraPricing.getPaper(order.paperId);
-        const frame = window.TerraPricing.getFrame(order.frameId);
-        const calc = window.TerraPricing.calc(photo, order.sizeId, order.paperId, order.frameId);
+    const size = window.TerraPricing.getSize(order.sizeId);
+    const paper = window.TerraPricing.getPaper(order.paperId);
+    const frame = window.TerraPricing.getFrame(order.frameId);
+    const calc = window.TerraPricing.calc(photo, order.sizeId, order.paperId, order.frameId);
 
-        shop.querySelector('[data-summary-size]').textContent = size.label;
-        shop.querySelector('[data-summary-paper]').textContent = paper.label;
-        shop.querySelector('[data-summary-frame]').textContent = frame.label;
+    shop.querySelector('[data-summary-size]').textContent = size.label;
+    shop.querySelector('[data-summary-paper]').textContent = paper.label;
+    shop.querySelector('[data-summary-frame]').textContent = frame.label;
 
-        // Размер — всегда числом (это основная цена печати)
-        shop.querySelector('[data-summary-size-price]').textContent =
-            window.TerraPricing.format(calc.size);
+    // Размер — всегда числом (это основная цена печати)
+    shop.querySelector('[data-summary-size-price]').textContent =
+        window.TerraPricing.format(calc.size);
 
-        // Бумага — если наценка 0, пишем «бесплатно»
-        shop.querySelector('[data-summary-paper-price]').textContent =
-            paper.surcharge && paper.surcharge > 0
-                ? `+${window.TerraPricing.format(paper.surcharge)}`
-                : 'бесплатно';
+    // Бумага — в итоговом блоке всегда числом, 0 ₽ при нулевой наценке
+    shop.querySelector('[data-summary-paper-price]').textContent =
+        window.TerraPricing.format(paper.surcharge || 0);
 
-        // Рамка — аналогично
-        shop.querySelector('[data-summary-frame-price]').textContent =
-            frame.surcharge && frame.surcharge > 0
-                ? `+${window.TerraPricing.format(frame.surcharge)}`
-                : 'бесплатно';
+    // Рамка — аналогично
+    shop.querySelector('[data-summary-frame-price]').textContent =
+        window.TerraPricing.format(frame.surcharge || 0);
 
-        const deliveryEl = shop.querySelector('[data-summary-delivery]');
-        deliveryEl.textContent = calc.delivery === 0
-            ? 'Бесплатно'
-            : window.TerraPricing.format(calc.delivery);
-        deliveryEl.classList.toggle('is-free', calc.delivery === 0);
+    // Доставка — слово «Бесплатно», если 0
+    const deliveryEl = shop.querySelector('[data-summary-delivery]');
+    deliveryEl.textContent = calc.delivery === 0
+        ? 'Бесплатно'
+        : window.TerraPricing.format(calc.delivery);
+    deliveryEl.classList.toggle('is-free', calc.delivery === 0);
 
-        shop.querySelector('[data-summary-total]').textContent =
-            window.TerraPricing.format(calc.total);
-    };
+    shop.querySelector('[data-summary-total]').textContent =
+        window.TerraPricing.format(calc.total);
+};
 
     const refresh = (animateEmpty = false) => {
         if (!currentRoot) return;
