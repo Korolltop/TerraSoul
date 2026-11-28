@@ -16,7 +16,7 @@
         if (item.surcharge && item.surcharge > 0) {
             return `+${window.TerraPricing.format(item.surcharge)}`;
         }
-        return 'включено';
+        return 'бесплатно';
     };
 
     const renderOptions = (container, items, currentId, type, photo) => {
@@ -61,17 +61,17 @@
         shop.querySelector('[data-summary-size-price]').textContent =
             window.TerraPricing.format(calc.size);
 
-        // Бумага — если наценка 0, пишем «включено»
+        // Бумага — если наценка 0, пишем «бесплатно»
         shop.querySelector('[data-summary-paper-price]').textContent =
             paper.surcharge && paper.surcharge > 0
                 ? `+${window.TerraPricing.format(paper.surcharge)}`
-                : 'включено';
+                : 'бесплатно';
 
         // Рамка — аналогично
         shop.querySelector('[data-summary-frame-price]').textContent =
             frame.surcharge && frame.surcharge > 0
                 ? `+${window.TerraPricing.format(frame.surcharge)}`
-                : 'включено';
+                : 'бесплатно';
 
         const deliveryEl = shop.querySelector('[data-summary-delivery]');
         deliveryEl.textContent = calc.delivery === 0
