@@ -4,14 +4,29 @@
     // ⚠️ ВСТАВЬ СЮДА ССЫЛКУ ИЗ GOOGLE APPS SCRIPT (Шаг 2 твоей инструкции)
     const GOOGLE_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwSEqpTt1_Uh9320sMxLiLaUrnZnLZloJbT2k7tjVrzVFni072Eu308TrgrSnpFhixP/exec';
 
-    const renderOptions = (container, items, currentId, type) => {
+    // 🔹 Формирует строку цены для опции в зависимости от её типа
+    // size  — цена считается как photo.price * multiplier (всегда > 0)
+    // paper — surcharge (0 → «включено»)
+    // frame — surcharge (0 → «включено»)
+    const formatOptionPrice = (item, type, photo) => {
+        if (type === 'size') {
+            const price = Math.round(photo.price * item.multiplier);
+            return window.TerraPricing.format(price);
+        }
+        if (item.surcharge && item.surcharge > 0) {
+            return `+${window.TerraPricing.format(item.surcharge)}`;
+        }
+        return 'включено';
+    };
+
+    const renderOptions = (container, items, currentId, type, photo) => {
         if (!container) return;
         container.innerHTML = items.map((item) => {
             const active = item.id === currentId ? ' is-selected' : '';
             const swatch = item.color
                 ? `<span class="swatch" style="background:${item.color}"></span>`
                 : '';
-            const extra = item.surcharge ? `+${window.TerraPricing.format(item.surcharge)}` : 'бесплатно';
+            const extra = formatOptionPrice(item, type, photo);
             const note = item.note ? `<span class="opt__note">${item.note}</span>` : '';
             return `
                 <label class="opt${active}" data-type="${type}" data-id="${item.id}">
@@ -32,7 +47,7 @@
     const updateSummary = (photo, order) => {
         const shop = currentRoot.querySelector('[data-shop]');
         if (!shop) return;
-        
+
         const size = window.TerraPricing.getSize(order.sizeId);
         const paper = window.TerraPricing.getPaper(order.paperId);
         const frame = window.TerraPricing.getFrame(order.frameId);
@@ -42,9 +57,21 @@
         shop.querySelector('[data-summary-paper]').textContent = paper.label;
         shop.querySelector('[data-summary-frame]').textContent = frame.label;
 
-        shop.querySelector('[data-summary-size-price]').textContent  = window.TerraPricing.format(calc.size);
-        shop.querySelector('[data-summary-paper-price]').textContent = paper.surcharge ? `+${window.TerraPricing.format(paper.surcharge)}` : '—';
-        shop.querySelector('[data-summary-frame-price]').textContent = frame.surcharge ? `+${window.TerraPricing.format(frame.surcharge)}` : '—';
+        // Размер — всегда числом (это основная цена печати)
+        shop.querySelector('[data-summary-size-price]').textContent =
+            window.TerraPricing.format(calc.size);
+
+        // Бумага — если наценка 0, пишем «включено»
+        shop.querySelector('[data-summary-paper-price]').textContent =
+            paper.surcharge && paper.surcharge > 0
+                ? `+${window.TerraPricing.format(paper.surcharge)}`
+                : 'включено';
+
+        // Рамка — аналогично
+        shop.querySelector('[data-summary-frame-price]').textContent =
+            frame.surcharge && frame.surcharge > 0
+                ? `+${window.TerraPricing.format(frame.surcharge)}`
+                : 'включено';
 
         const deliveryEl = shop.querySelector('[data-summary-delivery]');
         deliveryEl.textContent = calc.delivery === 0
@@ -52,7 +79,8 @@
             : window.TerraPricing.format(calc.delivery);
         deliveryEl.classList.toggle('is-free', calc.delivery === 0);
 
-        shop.querySelector('[data-summary-total]').textContent = window.TerraPricing.format(calc.total);
+        shop.querySelector('[data-summary-total]').textContent =
+            window.TerraPricing.format(calc.total);
     };
 
     const refresh = (animateEmpty = false) => {
@@ -68,7 +96,7 @@
             // Заказа нет
             shop.hidden = true;
             empty.hidden = false;
-            
+
             if (animateEmpty) {
                 empty.classList.remove('is-appearing');
                 void empty.offsetWidth; // сброс анимации
@@ -89,25 +117,23 @@
         shop.querySelector('.shop__photo-meta').textContent =
             `${photo.width}×${photo.height} px · ${photo.size}`;
 
-        renderOptions(shop.querySelector('[data-options="size"]'),  window.TERRA_SIZES,  order.sizeId,  'size');
-        renderOptions(shop.querySelector('[data-options="paper"]'), window.TERRA_PAPERS, order.paperId, 'paper');
-        renderOptions(shop.querySelector('[data-options="frame"]'), window.TERRA_FRAMES, order.frameId, 'frame');
+        // Передаём photo во все вызовы renderOptions, чтобы размер мог посчитать цену
+        renderOptions(shop.querySelector('[data-options="size"]'),  window.TERRA_SIZES,  order.sizeId,  'size',  photo);
+        renderOptions(shop.querySelector('[data-options="paper"]'), window.TERRA_PAPERS, order.paperId, 'paper', photo);
+        renderOptions(shop.querySelector('[data-options="frame"]'), window.TERRA_FRAMES, order.frameId, 'frame', photo);
 
         updateSummary(photo, order);
     };
 
     // 🔹 Собираем строку товаров строго по формату для 1С:
     // АРТИКУЛ[Размер: X, Материал: Y]:КОЛИЧЕСТВО
-    // Так как в корзине одна картина (фото) — формируем одну позицию с qty: 1
     const buildItemsString = (photo, order) => {
         const size  = window.TerraPricing.getSize(order.sizeId);
         const paper = window.TerraPricing.getPaper(order.paperId);
         const frame = window.TerraPricing.getFrame(order.frameId);
 
-        // Артикул берём из photo.sku (если его нет — формируем из id файла без расширения)
         const sku = photo.sku || (photo.file ? photo.file.replace(/\.[^.]+$/, '') : photo.title);
 
-        // Собираем характеристики
         const props = [];
         props.push(`Размер: ${size.label}`);
         props.push(`Материал: ${paper.label}`);
@@ -122,7 +148,6 @@
     const sendOrderToGoogle = async (payload) => {
         const response = await fetch(GOOGLE_SCRIPT_URL, {
             method: 'POST',
-            // ВАЖНО: text/plain чтобы не было CORS preflight (Google Apps Script это поддерживает)
             headers: {
                 'Content-Type': 'text/plain;charset=utf-8'
             },
@@ -159,8 +184,7 @@
                 const photo = window.TerraPricing.getPhoto(order.photoId);
                 if (!photo) return;
 
-                // 1. Запрашиваем данные клиента
-                const clientName  = (prompt('Ваше имя:')  || '').trim();
+                const clientName = (prompt('Ваше имя:') || '').trim();
                 if (!clientName) {
                     alert('Укажите имя — без него мы не сможем оформить заказ.');
                     return;
@@ -172,15 +196,13 @@
                     return;
                 }
 
-                // 2. Собираем payload
                 const payload = {
-                    id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, // Уникальный ID
+                    id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
                     client: clientName,
                     phone: clientPhone,
                     items: buildItemsString(photo, order)
                 };
 
-                // 3. Блокируем кнопку и отправляем
                 const originalText = checkoutBtn.textContent;
                 checkoutBtn.disabled = true;
                 checkoutBtn.textContent = 'Отправка...';
@@ -188,7 +210,6 @@
                 try {
                     await sendOrderToGoogle(payload);
 
-                    // Успех
                     alert(
                         `Заказ оформлен!\n\n«${photo.title}»\n` +
                         `${window.TerraPricing.getSize(order.sizeId).label}, ` +
@@ -198,7 +219,6 @@
                         `Мы свяжемся с вами по телефону ${clientPhone}.`
                     );
 
-                    // Очищаем корзину
                     const shop = root.querySelector('[data-shop]');
                     if (shop) {
                         shop.classList.add('is-leaving');
@@ -229,25 +249,18 @@
                 const shop = root.querySelector('[data-shop]');
                 if (!shop || shop.hidden) return;
 
-                // 1. Анимация ухода
                 shop.classList.add('is-leaving');
                 shop.style.pointerEvents = 'none';
 
                 setTimeout(() => {
-                    // 2. Очистка
                     window.TerraCart.clear();
-                    
-                    // 3. Обновление DOM с анимацией пустоты
                     refresh(true);
-                    
-                    // 4. Сброс стилей
                     shop.classList.remove('is-leaving');
                     shop.style.pointerEvents = '';
                 }, 400);
             });
         }
 
-        // Первичная отрисовка
         refresh();
     };
 
@@ -256,12 +269,10 @@
     document.addEventListener('DOMContentLoaded', () => {
         const app = document.getElementById('app');
         if (!app) return;
-        
-        // Следим за переключением страниц
+
         new MutationObserver(() => {
             const root = app.querySelector('[data-shop], [data-shop-empty]');
             if (root && root !== currentRoot) {
-                // Перепривязываемся к новому DOM
                 bind(app.querySelector('.page'));
             }
         }).observe(app, { childList: true, subtree: false });
